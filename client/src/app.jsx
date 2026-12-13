@@ -4,7 +4,7 @@ import { AuthProvider } from './features/auth/auth-context.jsx';
 import { ProtectedRoute, PublicOnlyRoute } from './features/auth/route-guards.jsx';
 import { AppShell } from './layouts/app-shell.jsx';
 import { AuthPage } from './pages/auth-page.jsx';
-import { DashboardPage, NotFoundPage, WorkspacePlaceholderPage } from './pages/workspace-pages.jsx';
+import { CategoriesPage, DashboardPage, MovementsPage, NotFoundPage, ProductCreatePage, ProductDetailPage, ProductsPage } from './pages/workspace-pages.jsx';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,9 +24,11 @@ export function App() {
             <Route path="/" element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
-              <Route path="products" element={<WorkspacePlaceholderPage title="Products" description="Your product catalog will appear here." />} />
-              <Route path="categories" element={<WorkspacePlaceholderPage title="Categories" description="Organize products into categories from this workspace." />} />
-              <Route path="movements" element={<WorkspacePlaceholderPage title="Stock movements" description="Review receiving, issuing, and adjustment activity here." />} />
+              <Route path="products" element={<ProductsPage />} />
+              <Route path="products/new" element={<ProductCreatePage />} />
+              <Route path="products/:id" element={<ProductDetailPage />} />
+              <Route path="categories" element={<CategoriesPage />} />
+              <Route path="movements" element={<MovementsPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

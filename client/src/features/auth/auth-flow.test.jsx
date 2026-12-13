@@ -77,7 +77,7 @@ describe('authentication interface', () => {
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: credentials.password } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByText('Your product catalog will appear here.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Products' })).toBeInTheDocument();
     const loginCall = fetchMock.mock.calls.find(([path]) => path === loginPath);
     expect(loginCall[1]).toMatchObject({ method: 'POST', credentials: 'include' });
     expect(JSON.parse(loginCall[1].body)).toEqual(credentials);

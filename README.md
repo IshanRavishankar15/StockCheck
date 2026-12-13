@@ -1,6 +1,6 @@
 # StockCheck
 
-StockCheck is a Docker-first inventory management and stock intelligence application for small businesses. It uses a React/Vite client, an Express API, and MongoDB. Features are delivered in reviewable phases. The current implementation includes service health checks, database models and indexes, authentication, and user-scoped product and category management.
+StockCheck is a Docker-first inventory management and stock intelligence application for small businesses. It uses a React/Vite client, an Express API, and MongoDB. Features are delivered in reviewable phases. The current implementation includes service health checks, database models and indexes, authentication, user-scoped product and category management, transactional stock movements, dashboard aggregations, and the corresponding inventory interfaces.
 
 ## Requirements
 
@@ -46,7 +46,7 @@ docker compose exec -T api npm run test --workspace server
 docker compose exec -T client npm run test --workspace client
 ```
 
-Backend tests use a uniquely named temporary database and remove it when the test run completes. Frontend tests will be added with the UI phases. `docker compose down` removes containers and the network but keeps the named database volume.
+Backend tests use a uniquely named temporary database and remove it when the test run completes. Frontend tests use Vitest, jsdom, and React Testing Library. `docker compose down` removes containers and the network but keeps the named database volume.
 
 The database uses a named Docker volume (`stockcheck_mongo_data`) and survives ordinary container stops and restarts. Removing that volume permanently deletes local database data; do not run `docker compose down -v` unless you intentionally want to erase it.
 
@@ -68,7 +68,7 @@ The client and API run in their containers with source mounted for hot reload. T
 
 ## Architecture
 
-See the project phase plan for the full architecture and phase acceptance gates. The API supports product and category create, read, update, and archive workflows, plus transactional stock movements. The frontend includes account registration, sign-in, protected navigation, and the responsive application shell. Product, stock, and dashboard data screens are being delivered in later phases.
+See the project phase plan for the full architecture and phase acceptance gates. The API supports product and category create, read, update, and archive workflows, transactional stock movements, and user-scoped dashboard analytics. The frontend includes account registration, sign-in, protected navigation, a responsive product catalog, category management, product details, stock workflows, ledger history, dashboard charts, and CSV exports.
 
 ## Catalog API
 
@@ -104,4 +104,8 @@ All catalog endpoints require the authentication cookie. Product/category respon
 - `/register` and `/login` provide validated account forms backed by the API authentication endpoints.
 - The client checks the current session through `/api/v1/auth/me`; authenticated routes redirect signed-out users to sign-in and preserve the requested route after login.
 - The API client sends credentialed same-origin requests, reads the CSRF cookie only to add the logout/state-change header, and normalizes API errors for forms and pages.
-- The app shell provides responsive navigation for dashboard, products, categories, and stock movements. Catalog and dashboard screens are still pending their UI phases.
+- The app shell provides responsive navigation for dashboard, products, categories, and stock movements.
+- Product and movement tables use server-side filtering, sorting, and pagination where supported by the API. The movement browser selects one product at a time because the current API exposes movement history per product.
+- Stock adjustments use signed deltas. Product forms intentionally omit current stock; receiving, issuing, and adjustments always use the transactional ledger endpoint.
+- Dashboard visualizations use persisted API aggregates. Reorder suggestions are `targetStock − currentStock`, and fast-moving indicators summarize recorded issues rather than forecasts.
+- CSV exports include the currently loaded page (up to 100 movement rows) and neutralize spreadsheet formula prefixes.

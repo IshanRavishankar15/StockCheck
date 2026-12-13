@@ -20,7 +20,7 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const location = useLocation();
-  const pageName = navigation.find((item) => item.to === location.pathname)?.label ?? 'Workspace';
+  const pageName = navigation.find((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))?.label ?? 'Workspace';
 
   const handleLogout = async () => {
     setLogoutError('');
