@@ -1,14 +1,12 @@
-import mongoose from 'mongoose';
 import { app } from './app.js';
+import { connectDatabase, mongoose } from './config/database.js';
 import { env } from './config/env.js';
 
 let httpServer;
 let shuttingDown = false;
 
 async function start() {
-  await mongoose.connect(env.MONGODB_URI, {
-    serverSelectionTimeoutMS: 10_000,
-  });
+  await connectDatabase();
 
   httpServer = app.listen(env.PORT, '0.0.0.0', () => {
     console.log(`StockCheck API listening on port ${env.PORT} (${env.NODE_ENV})`);
