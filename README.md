@@ -1,6 +1,6 @@
 # StockCheck
 
-StockCheck is a Docker-first inventory management and stock intelligence application for small businesses. It uses a React/Vite client, an Express API, and MongoDB. Features are delivered in reviewable phases. The current implementation includes service health checks, database models and indexes, and user registration, login, logout, and current-user authentication endpoints.
+StockCheck is a Docker-first inventory management and stock intelligence application for small businesses. It uses a React/Vite client, an Express API, and MongoDB. Features are delivered in reviewable phases. The current implementation includes service health checks, database models and indexes, authentication, and user-scoped product and category management.
 
 ## Requirements
 
@@ -16,8 +16,12 @@ In PowerShell, from the repository folder:
 
 ```powershell
 Copy-Item .env.example .env
-$secret = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+$bytes = New-Object byte[] 48
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$secret = [Convert]::ToBase64String($bytes)
 (Get-Content .env -Raw).Replace('replace-with-a-random-secret-at-least-32-characters', $secret) | Set-Content .env
+$rng.Dispose()
 docker compose up --build
 ```
 
@@ -59,9 +63,19 @@ The client and API run in their containers with source mounted for hot reload. T
 - Register, login, logout, and current-user endpoints are under `/api/v1/auth`.
 - Passwords are hashed with bcrypt before storage. The API never includes password hashes in user responses.
 - The JWT is stored in an HttpOnly, SameSite=Lax cookie and expires after two hours. Production cookies are Secure.
-- The browser-readable CSRF cookie must be echoed in the `X-CSRF-Token` header for authenticated state-changing requests. Unsafe requests must also include the configured frontend `Origin`.
+- Logout requires the browser-readable CSRF cookie to be echoed in the `X-CSRF-Token` header. All unsafe requests must include the configured frontend `Origin`.
 - Login and registration are limited to 10 attempts per IP in a 15-minute window. The in-memory limiter is suitable for the current single API container; a shared store is needed before running multiple API replicas.
 
 ## Architecture
 
-See the project phase plan for the full architecture and phase acceptance gates. Product management and stock movement workflows are still pending their approved phases.
+See the project phase plan for the full architecture and phase acceptance gates. The API supports product and category create, read, update, and archive workflows. Product listing includes search, category and stock-status filters, sorting, and pagination. Product creation starts at zero stock; ordinary product edits cannot change stock. Stock receiving, issuing, adjustments, dashboard intelligence, and the browser interface remain in later phases.
+
+## Catalog API
+
+All catalog endpoints require the authentication cookie. Product/category responses use the standard `{ "data": ... }` envelope. List endpoints return a `pagination` object with `page`, `limit`, `total`, and `pages`.
+
+- `GET /api/v1/products` — search (`search`), filter (`categoryId`, `stockStatus`, `status`), sort (`sortBy`, `sortOrder`), and paginate (`page`, `limit`).
+- `POST /api/v1/products` — create a product with zero initial stock.
+- `GET /api/v1/products/:id` and `PATCH /api/v1/products/:id` — view or edit catalog fields. `currentStock` is rejected.
+- `POST /api/v1/products/:id/archive` — archive without deleting movement history.
+- `GET /api/v1/categories`, `POST /api/v1/categories`, `GET /api/v1/categories/:id`, `PATCH /api/v1/categories/:id`, `POST /api/v1/categories/:id/archive` — manage user-owned categories.

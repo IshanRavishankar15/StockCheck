@@ -6,3 +6,48 @@ export const paginationQuerySchema = z.object({
 });
 
 export const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'Must be a valid MongoDB ObjectId.');
+
+export const categoryBodySchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(500).optional().default(''),
+}).strict();
+export const updateCategorySchema = categoryBodySchema.partial()
+  .refine((value) => Object.keys(value).length > 0, { message: 'At least one category field must be provided.' });
+
+const optionalCategoryId = objectIdSchema.nullable().optional();
+const productFields = {
+  name: z.string().trim().min(1).max(160),
+  sku: z.string().trim().min(1).max(64).transform((value) => value.toUpperCase()),
+  description: z.string().trim().max(2000).optional().default(''),
+  categoryId: optionalCategoryId,
+  supplier: z.string().trim().max(160).optional().default(''),
+  unit: z.string().trim().min(1).max(40),
+  costPrice: z.coerce.number().finite().min(0),
+  reorderThreshold: z.coerce.number().int().min(0),
+  targetStock: z.coerce.number().int().min(0),
+};
+
+export const createProductSchema = z.object(productFields).strict()
+  .refine((value) => value.targetStock >= value.reorderThreshold, {
+    path: ['targetStock'], message: 'Target stock must be at least the reorder threshold.',
+  });
+
+export const updateProductSchema = z.object(productFields).partial().strict()
+  .refine((value) => Object.keys(value).length > 0, { message: 'At least one product field must be provided.' })
+  .refine((value) => value.targetStock === undefined || value.reorderThreshold === undefined || value.targetStock >= value.reorderThreshold, {
+    path: ['targetStock'], message: 'Target stock must be at least the reorder threshold.',
+  });
+
+export const productListQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().max(100).optional(),
+  categoryId: objectIdSchema.optional(),
+  status: z.enum(['active', 'archived', 'all']).default('active'),
+  stockStatus: z.enum(['low', 'out', 'in_stock']).optional(),
+  sortBy: z.enum(['name', 'sku', 'costPrice', 'currentStock', 'createdAt', 'updatedAt']).default('name'),
+  sortOrder: z.enum(['asc', 'desc']).default('asc'),
+});
+
+export const categoryListQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(['active', 'archived', 'all']).default('active'),
+});
