@@ -84,6 +84,17 @@ describe('catalog API', () => {
     expect(search.body.data.products[0].name).toBe('Hammer');
   });
 
+  it('rejects blank numeric product fields rather than silently treating them as zero', async () => {
+    const { cookie } = await createSession();
+    const beforeCount = await Product.countDocuments();
+    const blankCost = await createProduct(cookie, productInput({ costPrice: '' })).expect(400);
+    const blankThreshold = await createProduct(cookie, productInput({ reorderThreshold: '' })).expect(400);
+
+    expect(blankCost.body.error.code).toBe('VALIDATION_ERROR');
+    expect(blankThreshold.body.error.code).toBe('VALIDATION_ERROR');
+    expect(await Product.countDocuments()).toBe(beforeCount);
+  });
+
   it('enforces SKU uniqueness per user and does not expose another owner’s product', async () => {
     const first = await createSession();
     const second = await createSession();

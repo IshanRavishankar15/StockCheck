@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MovementsPage, ProductsPage } from '../../pages/workspace-pages.jsx';
+import { productSchema } from './schemas.js';
 
 function jsonResponse(data) {
   return { ok: true, status: 200, json: async () => ({ data }) };
@@ -18,6 +19,14 @@ function setup(fetchMock, Page = ProductsPage) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('product catalog interface', () => {
+  it('requires numeric product inputs while accepting explicit zero values', () => {
+    const blank = productSchema.safeParse({ name: 'Item', sku: 'ITEM-1', unit: 'each', costPrice: '', reorderThreshold: '', targetStock: '0' });
+    const zeroCost = productSchema.safeParse({ name: 'Item', sku: 'ITEM-1', unit: 'each', costPrice: '0', reorderThreshold: '0', targetStock: '0' });
+
+    expect(blank.success).toBe(false);
+    expect(zeroCost.success).toBe(true);
+  });
+
   it('loads real catalog data and applies stock filters through the API query', async () => {
     const product = { _id: 'product-1', name: 'Green tea', sku: 'TEA-1', categoryId: { name: 'Tea' }, currentStock: 2, reorderThreshold: 5, costPrice: 3.5, unit: 'box', status: 'active' };
     const fetchMock = vi.fn(async (path) => {
@@ -53,5 +62,25 @@ describe('product catalog interface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next movement page' }));
 
     await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => String(path).includes('movements?page=2'))).toBe(true));
+  });
+
+  it('closes the product dialog with Escape and restores keyboard focus', async () => {
+    const product = { _id: 'product-1', name: 'Green tea', sku: 'TEA-1', categoryId: null, currentStock: 0, reorderThreshold: 2, targetStock: 10, costPrice: 3.5, unit: 'box', status: 'active' };
+    const fetchMock = vi.fn(async (path) => {
+      if (String(path).startsWith('/api/v1/products?')) return jsonResponse({ products: [product], pagination: { page: 1, limit: 10, total: 1, pages: 1 } });
+      if (String(path).startsWith('/api/v1/categories?')) return jsonResponse({ categories: [] });
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    setup(fetchMock);
+
+    const editButton = await screen.findByRole('button', { name: 'Edit' });
+    editButton.focus();
+    fireEvent.click(editButton);
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Green tea' });
+    expect(dialog).toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(editButton);
   });
 });

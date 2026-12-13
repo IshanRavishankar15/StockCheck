@@ -3,9 +3,10 @@ FROM node:24-alpine
 WORKDIR /app
 
 COPY package.json ./package.json
+COPY package-lock.json ./package-lock.json
 COPY client/package.json ./client/package.json
 COPY server/package.json ./server/package.json
-RUN npm install --workspace client --include-workspace-root=false
+RUN npm ci --workspace client --include-workspace-root=false
 
 COPY client ./client
 USER node

@@ -36,6 +36,16 @@ describe('API foundation', () => {
     expect(response.body.error.code).toBe('INVALID_JSON');
   });
 
+  it('returns a safe 413 response for oversized JSON bodies', async () => {
+    const response = await request(app)
+      .post('/api/v1/auth/login')
+      .set('Origin', 'http://localhost:5173')
+      .send({ payload: 'x'.repeat(33_000) })
+      .expect(413);
+
+    expect(response.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
   it('validates request inputs and returns field-level details', async () => {
     const validationApp = express();
     validationApp.use(express.json());

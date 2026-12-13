@@ -20,6 +20,10 @@ function formatError(error) {
     return { status: 400, code: 'INVALID_JSON', message: 'Request body must contain valid JSON.' };
   }
 
+  if (error?.type === 'entity.too.large') {
+    return { status: 413, code: 'PAYLOAD_TOO_LARGE', message: 'Request body exceeds the 32 KB limit.' };
+  }
+
   if (error instanceof mongoose.Error.ValidationError) {
     return {
       status: 400,

@@ -25,7 +25,7 @@ $rng.Dispose()
 docker compose up --build
 ```
 
-Open <http://localhost:5173>. The page should show the API health and MongoDB connection state. The API readiness endpoint is <http://localhost:4000/api/v1/health>; liveness is <http://localhost:4000/health/live>.
+Open <http://localhost:5173>. You should see the StockCheck sign-in page; register a local account to begin. The API readiness endpoint is <http://localhost:4000/api/v1/health>; liveness is <http://localhost:4000/health/live>.
 
 ## Useful commands
 
@@ -35,9 +35,12 @@ docker compose logs -f api
 docker compose stop
 docker compose down
 docker compose restart api
+docker compose restart client
 docker compose up --build --force-recreate
 docker compose exec mongo mongosh "mongodb://localhost:27017/stockcheck?replicaSet=rs0"
 ```
+
+`docker compose down` preserves the database volume. `docker compose up --build` rebuilds images when Dockerfiles or dependencies change. Use `docker compose logs -f client api mongo` to follow all application services.
 
 Backend and frontend test commands:
 
@@ -58,6 +61,8 @@ Copy `.env.example` to `.env` and replace the JWT secret with a unique local ran
 
 The client and API run in their containers with source mounted for hot reload. The Vite development server proxies `/api` requests to the API over the private Compose network. MongoDB runs as a single-node replica set for transactional inventory operations.
 
+If the browser shows a blank page, check `docker compose logs --tail=100 client`. Vite must be able to write its dependency cache; this project stores that cache under `/tmp/stockcheck-vite-cache` so it does not depend on write permissions in the Windows bind-mounted source folder. After changing Vite configuration, run `docker compose restart client` and reload the page. Confirm the browser shows `/login` and the client container is healthy with `docker compose ps`.
+
 ## Authentication
 
 - Register, login, logout, and current-user endpoints are under `/api/v1/auth`.
@@ -68,7 +73,18 @@ The client and API run in their containers with source mounted for hot reload. T
 
 ## Architecture
 
-See the project phase plan for the full architecture and phase acceptance gates. The API supports product and category create, read, update, and archive workflows, transactional stock movements, and user-scoped dashboard analytics. The frontend includes account registration, sign-in, protected navigation, a responsive product catalog, category management, product details, stock workflows, ledger history, dashboard charts, and CSV exports.
+The API supports product and category create, read, update, and archive workflows, transactional stock movements, and user-scoped dashboard analytics. The frontend includes account registration, sign-in, protected navigation, a responsive product catalog, category management, product details, stock workflows, ledger history, dashboard charts, and CSV exports.
+
+```mermaid
+flowchart LR
+  Browser[React + Vite<br/>React Router · TanStack Query<br/>RHF + Zod · Recharts] -->|same-origin /api proxy| API[Express REST API<br/>/api/v1]
+  API --> Auth[JWT cookie auth<br/>ownership + validation]
+  API --> Services[Catalog · Stock ledger<br/>Dashboard aggregations]
+  Services --> Models[Mongoose models]
+  Models --> Mongo[(MongoDB replica set<br/>named persistent volume)]
+```
+
+The browser talks to Vite, which proxies API requests over the private Compose network. Express authenticates and validates each request; service functions apply ownership and inventory rules before Mongoose persists data. Stock and its movement ledger row are committed together using a MongoDB transaction.
 
 ## Catalog API
 
@@ -108,4 +124,40 @@ All catalog endpoints require the authentication cookie. Product/category respon
 - Product and movement tables use server-side filtering, sorting, and pagination where supported by the API. The movement browser selects one product at a time because the current API exposes movement history per product.
 - Stock adjustments use signed deltas. Product forms intentionally omit current stock; receiving, issuing, and adjustments always use the transactional ledger endpoint.
 - Dashboard visualizations use persisted API aggregates. Reorder suggestions are `targetStock − currentStock`, and fast-moving indicators summarize recorded issues rather than forecasts.
-- CSV exports include the currently loaded page (up to 100 movement rows) and neutralize spreadsheet formula prefixes.
+- CSV exports include the currently loaded product or movement page and neutralize spreadsheet formula prefixes.
+
+## Demo walkthrough
+
+1. Register a local account and sign in. User-owned records are isolated by the API.
+2. Add a category, then create a product. New products begin with zero on-hand stock.
+3. Open the product and receive a quantity with a note. Check the resulting stock and its ledger entry.
+4. Issue some units, then try issuing more than are available to see the server reject the operation without changing stock.
+5. Use a signed adjustment for a count correction, and review the previous and resulting quantities in the movement history.
+6. Return to the dashboard to inspect real inventory totals, category value, movement trends, and any reorder recommendations.
+7. Search/filter the catalog, browse movement pages or date ranges, and export the currently displayed rows as CSV.
+
+## Verification and release notes
+
+Verified in the local Docker environment on 2026-12-14:
+
+- Backend: 5 Vitest files, 34 tests passed. Tests use isolated temporary MongoDB databases.
+- Frontend: 2 Vitest files, 9 tests passed.
+- Frontend production build completed successfully.
+- Docker builds use the committed npm lockfile with `npm ci`; the installed client and server dependency trees report zero known npm advisories.
+- Development ports bind to host loopback (`127.0.0.1`) and MongoDB is only reachable on the private Compose network.
+- API and frontend health checks returned healthy; the MongoDB replica set reported its member as `PRIMARY`.
+- The frontend test coverage includes authentication and catalog filtering/movement pagination interactions. The main flows should still be reviewed manually in a browser before a public demo.
+
+### Known limitations
+
+- Movement history is selected one product at a time because no global movement-list endpoint is available.
+- Monetary display currently uses USD because products do not store a currency.
+- The UI exports the currently displayed page; CSV import is not implemented.
+- Fast-moving status is based on observed issue history and is not a forecast.
+- Authentication rate limiting is in memory and is intended for the single API container used by this MVP.
+- Vite may log a development hot-reload WebSocket warning in some browser proxies; the page can still render and API requests use the HTTP proxy.
+- The production client bundle exceeds Vite’s default 500 kB advisory threshold. The build succeeds; code splitting is a future optimization.
+
+### Screenshot capture
+
+Capture screenshots from the running app after registering and entering your own demonstration data. Recommended views are the dashboard, filtered product list, product detail with stock history, and the stock-adjustment form. Do not include real business or customer data in submission screenshots.

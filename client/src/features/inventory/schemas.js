@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+const requiredNumber = (schema) => z.preprocess((value) => {
+  if (typeof value === 'string' && value.trim() === '') return undefined;
+  return value;
+}, z.coerce.number().pipe(schema));
+
 export const productSchema = z.object({
   name: z.string().trim().min(1, 'Enter a product name.').max(160),
   sku: z.string().trim().min(1, 'Enter an SKU.').max(64),
@@ -7,9 +12,9 @@ export const productSchema = z.object({
   categoryId: z.string().optional(),
   supplier: z.string().max(160).optional().default(''),
   unit: z.string().trim().min(1, 'Enter a unit.').max(40),
-  costPrice: z.coerce.number().finite().min(0, 'Cost cannot be negative.'),
-  reorderThreshold: z.coerce.number().int().min(0),
-  targetStock: z.coerce.number().int().min(0),
+  costPrice: requiredNumber(z.number().finite().min(0, 'Cost cannot be negative.')),
+  reorderThreshold: requiredNumber(z.number().int().min(0)),
+  targetStock: requiredNumber(z.number().int().min(0)),
 }).refine((value) => value.targetStock >= value.reorderThreshold, {
   path: ['targetStock'], message: 'Target stock must be at least the reorder threshold.',
 });

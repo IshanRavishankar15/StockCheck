@@ -3,6 +3,10 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  // The source directory is bind-mounted in Compose and may not be writable
+  // by the non-root Node user. Keep Vite's optimizer cache in the container's
+  // writable temporary directory instead of client/node_modules/.vite.
+  cacheDir: '/tmp/stockcheck-vite-cache',
   server: {
     host: '0.0.0.0',
     proxy: {
@@ -14,6 +18,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    fsModuleCache: false,
     clearMocks: true,
     restoreMocks: true,
   },

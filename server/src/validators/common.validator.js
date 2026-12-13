@@ -15,6 +15,10 @@ export const updateCategorySchema = categoryBodySchema.partial()
   .refine((value) => Object.keys(value).length > 0, { message: 'At least one category field must be provided.' });
 
 const optionalCategoryId = objectIdSchema.nullable().optional();
+const numberInput = (schema) => z.preprocess((value) => {
+  if (typeof value === 'string' && value.trim() !== '') return Number(value);
+  return value;
+}, schema);
 const productFields = {
   name: z.string().trim().min(1).max(160),
   sku: z.string().trim().min(1).max(64).transform((value) => value.toUpperCase()),
@@ -22,9 +26,9 @@ const productFields = {
   categoryId: optionalCategoryId,
   supplier: z.string().trim().max(160).optional().default(''),
   unit: z.string().trim().min(1).max(40),
-  costPrice: z.coerce.number().finite().min(0),
-  reorderThreshold: z.coerce.number().int().min(0),
-  targetStock: z.coerce.number().int().min(0),
+  costPrice: numberInput(z.number().finite().min(0)),
+  reorderThreshold: numberInput(z.number().int().min(0)),
+  targetStock: numberInput(z.number().int().min(0)),
 };
 
 export const createProductSchema = z.object(productFields).strict()
