@@ -1,18 +1,23 @@
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
+import { env } from './config/env.js';
+import { verifyTrustedOrigin } from './middleware/csrf-protection.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { requestLogger } from './middleware/request-logger.js';
 import { apiRouter } from './routes/index.js';
 import { HttpError } from './utils/http-error.js';
-import { env } from './config/env.js';
 
 export const app = express();
+app.locals.clientOrigin = env.CLIENT_ORIGIN;
 
 app.disable('x-powered-by');
 app.use(requestLogger);
 app.use(helmet());
 app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
+app.use(cookieParser());
+app.use(verifyTrustedOrigin);
 app.use(express.json({ limit: '32kb' }));
 
 app.get('/health/live', (_request, response) => {

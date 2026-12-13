@@ -29,6 +29,7 @@ describe('API foundation', () => {
   it('rejects malformed JSON with a safe client error', async () => {
     const response = await request(app)
       .post('/api/v1/health')
+      .set('Origin', 'http://localhost:5173')
       .set('Content-Type', 'application/json')
       .send('{broken')
       .expect(400);

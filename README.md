@@ -1,6 +1,6 @@
 # StockCheck
 
-StockCheck is a Docker-first inventory management and stock intelligence application for small businesses. The project uses a React/Vite client, an Express API, and MongoDB. Inventory features are being delivered in reviewable phases; at this foundation phase the app provides service connectivity and health checks only.
+StockCheck is a Docker-first inventory management and stock intelligence application for small businesses. It uses a React/Vite client, an Express API, and MongoDB. Features are delivered in reviewable phases. The current implementation includes service health checks, database models and indexes, and user registration, login, logout, and current-user authentication endpoints.
 
 ## Requirements
 
@@ -35,14 +35,14 @@ docker compose up --build --force-recreate
 docker compose exec mongo mongosh "mongodb://localhost:27017/stockcheck?replicaSet=rs0"
 ```
 
-Backend and frontend test commands (the initial project has no test files yet):
+Backend and frontend test commands:
 
 ```powershell
 docker compose exec -T api npm run test --workspace server
 docker compose exec -T client npm run test --workspace client
 ```
 
-Tests will be added with the phases that introduce testable application features. Integration tests will use an isolated test database; no test database is initialized in this foundation phase. `docker compose down` removes containers and the network but keeps the named database volume.
+Backend tests use a uniquely named temporary database and remove it when the test run completes. Frontend tests will be added with the UI phases. `docker compose down` removes containers and the network but keeps the named database volume.
 
 The database uses a named Docker volume (`stockcheck_mongo_data`) and survives ordinary container stops and restarts. Removing that volume permanently deletes local database data; do not run `docker compose down -v` unless you intentionally want to erase it.
 
@@ -52,8 +52,16 @@ Copy `.env.example` to `.env` and replace the JWT secret with a unique local ran
 
 ## Development
 
-The client and API run in their containers with source mounted for hot reload. Source changes are visible to both services. The Vite development server proxies `/api` requests to the API over the private Compose network. MongoDB runs as a single-node replica set so later phases can use transactions.
+The client and API run in their containers with source mounted for hot reload. The Vite development server proxies `/api` requests to the API over the private Compose network. MongoDB runs as a single-node replica set for transactional inventory operations.
+
+## Authentication
+
+- Register, login, logout, and current-user endpoints are under `/api/v1/auth`.
+- Passwords are hashed with bcrypt before storage. The API never includes password hashes in user responses.
+- The JWT is stored in an HttpOnly, SameSite=Lax cookie and expires after two hours. Production cookies are Secure.
+- The browser-readable CSRF cookie must be echoed in the `X-CSRF-Token` header for authenticated state-changing requests. Unsafe requests must also include the configured frontend `Origin`.
+- Login and registration are limited to 10 attempts per IP in a 15-minute window. The in-memory limiter is suitable for the current single API container; a shared store is needed before running multiple API replicas.
 
 ## Architecture
 
-See the project phase plan for the planned application architecture and phase acceptance gates. This phase intentionally does not add product, authentication, or stock-management features.
+See the project phase plan for the full architecture and phase acceptance gates. Product management and stock movement workflows are still pending their approved phases.

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 export function requestLogger(request, response, next) {
   const requestId = randomUUID();
   const startedAt = process.hrtime.bigint();
+  const path = request.originalUrl.split('?')[0];
   response.setHeader('X-Request-Id', requestId);
 
   response.on('finish', () => {
@@ -12,7 +13,7 @@ export function requestLogger(request, response, next) {
       event: 'http.request',
       requestId,
       method: request.method,
-      path: request.path,
+      path,
       status: response.statusCode,
       durationMs: Math.round(durationMs * 100) / 100,
     }));
