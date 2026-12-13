@@ -69,3 +69,7 @@ export const movementListQuerySchema = paginationQuerySchema.extend({
 }).refine((value) => !value.from || !value.to || new Date(value.from) <= new Date(value.to), {
   path: ['to'], message: 'The to date must be on or after the from date.',
 });
+
+export const dashboardQuerySchema = z.object({
+  days: z.coerce.number().int().refine((days) => [7, 30, 90].includes(days), 'Choose a range of 7, 30, or 90 days.').default(30),
+});

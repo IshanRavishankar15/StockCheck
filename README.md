@@ -68,7 +68,7 @@ The client and API run in their containers with source mounted for hot reload. T
 
 ## Architecture
 
-See the project phase plan for the full architecture and phase acceptance gates. The API supports product and category create, read, update, and archive workflows, plus transactional stock movements. Product listing includes search, category and stock-status filters, sorting, and pagination. Product creation starts at zero stock; ordinary product edits cannot change stock. Dashboard intelligence and the browser interface remain in later phases.
+See the project phase plan for the full architecture and phase acceptance gates. The API supports product and category create, read, update, and archive workflows, plus transactional stock movements. The frontend includes account registration, sign-in, protected navigation, and the responsive application shell. Product, stock, and dashboard data screens are being delivered in later phases.
 
 ## Catalog API
 
@@ -87,3 +87,21 @@ All catalog endpoints require the authentication cookie. Product/category respon
 - Issues and negative adjustments cannot reduce stock below zero. Archived products cannot receive stock operations.
 - Each operation updates the product and appends a snapshot movement row in the same MongoDB transaction. The local single-node replica set is required for transaction support.
 - `GET /api/v1/products/:id/movements` returns the user's movement history newest-first with `page`/`limit` pagination and optional ISO `from`/`to` date filters. History remains available after product archival.
+
+## Dashboard API
+
+`GET /api/v1/dashboard?days=30` returns user-scoped inventory intelligence. `days` accepts 7, 30, or 90 calendar days and defaults to 30.
+
+- Summary metrics include active product count, units on hand, low-stock count, out-of-stock count, and inventory valuation (`currentStock × costPrice`). Low-stock excludes zero-stock products; zero-stock is counted separately.
+- Category distribution includes active products grouped by their category, including archived category names where applicable and an `Uncategorized` group.
+- Movement trends show actual daily receive units, issue units, signed adjustment deltas, movement counts, and net unit change. Empty calendar days are returned as zero so chart intervals stay continuous.
+- Reorder recommendations include active products at/below their reorder threshold and below target stock. The suggested quantity is `targetStock − currentStock`; at most 10 are returned with the total matching count.
+- Fast-moving indicators rank active products by observed units issued in the selected period when at least 3 issue movements exist. This is historical volume, not a forecast.
+- Recent movement activity comes from persisted ledger entries and includes archived product history.
+
+## Frontend authentication
+
+- `/register` and `/login` provide validated account forms backed by the API authentication endpoints.
+- The client checks the current session through `/api/v1/auth/me`; authenticated routes redirect signed-out users to sign-in and preserve the requested route after login.
+- The API client sends credentialed same-origin requests, reads the CSRF cookie only to add the logout/state-change header, and normalizes API errors for forms and pages.
+- The app shell provides responsive navigation for dashboard, products, categories, and stock movements. Catalog and dashboard screens are still pending their UI phases.
