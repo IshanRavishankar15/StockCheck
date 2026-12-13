@@ -1,11 +1,16 @@
 import { Router } from 'express';
 import {
   getCategories, getCategoryById, getProductById, getProducts, patchCategory,
-  patchProduct, postArchiveCategory, postArchiveProduct, postCategory, postProduct,
+  getStockMovements, patchProduct, postArchiveCategory, postArchiveProduct, postCategory,
+  postProduct, postStockMovement,
 } from '../controllers/catalog.controller.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { validateRequest } from '../middleware/validate-request.js';
-import { categoryBodySchema, categoryListQuerySchema, createProductSchema, objectIdSchema, productListQuerySchema, updateCategorySchema, updateProductSchema } from '../validators/common.validator.js';
+import {
+  categoryBodySchema, categoryListQuerySchema, createProductSchema, movementListQuerySchema,
+  objectIdSchema, productListQuerySchema, stockMovementBodySchema, updateCategorySchema,
+  updateProductSchema,
+} from '../validators/common.validator.js';
 import { z } from 'zod';
 
 const idParamsSchema = z.object({ id: objectIdSchema });
@@ -24,3 +29,5 @@ catalogRouter.post('/products', validateRequest(createProductSchema), postProduc
 catalogRouter.get('/products/:id', validateRequest(idParamsSchema, 'params'), getProductById);
 catalogRouter.patch('/products/:id', validateRequest(idParamsSchema, 'params'), validateRequest(updateProductSchema), patchProduct);
 catalogRouter.post('/products/:id/archive', validateRequest(idParamsSchema, 'params'), postArchiveProduct);
+catalogRouter.post('/products/:id/movements', validateRequest(idParamsSchema, 'params'), validateRequest(stockMovementBodySchema), postStockMovement);
+catalogRouter.get('/products/:id/movements', validateRequest(idParamsSchema, 'params'), validateRequest(movementListQuerySchema, 'query'), getStockMovements);

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-const integerValidator = (value) => Number.isInteger(value);
+const integerValidator = (value) => Number.isSafeInteger(value);
 
 const stockMovementSchema = new mongoose.Schema(
   {
@@ -12,19 +12,19 @@ const stockMovementSchema = new mongoose.Schema(
     quantity: {
       type: Number,
       required: true,
-      validate: [integerValidator, 'Quantity must be an integer.'],
+      validate: [integerValidator, 'Quantity must be a safe integer.'],
     },
     previousStock: {
       type: Number,
       required: true,
       min: 0,
-      validate: [integerValidator, 'Previous stock must be a nonnegative integer.'],
+      validate: [integerValidator, 'Previous stock must be a nonnegative safe integer.'],
     },
     resultingStock: {
       type: Number,
       required: true,
       min: 0,
-      validate: [integerValidator, 'Resulting stock must be a nonnegative integer.'],
+      validate: [integerValidator, 'Resulting stock must be a nonnegative safe integer.'],
     },
     note: { type: String, trim: true, maxlength: 500, default: '' },
     actorUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

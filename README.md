@@ -68,7 +68,7 @@ The client and API run in their containers with source mounted for hot reload. T
 
 ## Architecture
 
-See the project phase plan for the full architecture and phase acceptance gates. The API supports product and category create, read, update, and archive workflows. Product listing includes search, category and stock-status filters, sorting, and pagination. Product creation starts at zero stock; ordinary product edits cannot change stock. Stock receiving, issuing, adjustments, dashboard intelligence, and the browser interface remain in later phases.
+See the project phase plan for the full architecture and phase acceptance gates. The API supports product and category create, read, update, and archive workflows, plus transactional stock movements. Product listing includes search, category and stock-status filters, sorting, and pagination. Product creation starts at zero stock; ordinary product edits cannot change stock. Dashboard intelligence and the browser interface remain in later phases.
 
 ## Catalog API
 
@@ -79,3 +79,11 @@ All catalog endpoints require the authentication cookie. Product/category respon
 - `GET /api/v1/products/:id` and `PATCH /api/v1/products/:id` — view or edit catalog fields. `currentStock` is rejected.
 - `POST /api/v1/products/:id/archive` — archive without deleting movement history.
 - `GET /api/v1/categories`, `POST /api/v1/categories`, `GET /api/v1/categories/:id`, `PATCH /api/v1/categories/:id`, `POST /api/v1/categories/:id/archive` — manage user-owned categories.
+
+## Stock movements
+
+- `POST /api/v1/products/:id/movements` accepts `receive`, `issue`, or `adjustment` with a quantity and optional note.
+- Receive and issue quantities are positive safe integers. Adjustments are signed deltas: positive adds units and negative removes units. Zero adjustments are rejected.
+- Issues and negative adjustments cannot reduce stock below zero. Archived products cannot receive stock operations.
+- Each operation updates the product and appends a snapshot movement row in the same MongoDB transaction. The local single-node replica set is required for transaction support.
+- `GET /api/v1/products/:id/movements` returns the user's movement history newest-first with `page`/`limit` pagination and optional ISO `from`/`to` date filters. History remains available after product archival.

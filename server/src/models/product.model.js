@@ -27,7 +27,7 @@ const productSchema = new mongoose.Schema(
       required: true,
       default: 0,
       min: 0,
-      validate: { validator: Number.isInteger, message: 'Current stock must be an integer.' },
+      validate: { validator: Number.isSafeInteger, message: 'Current stock must be a safe integer.' },
     },
     reorderThreshold: {
       type: Number,

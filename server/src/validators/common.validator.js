@@ -51,3 +51,21 @@ export const categoryListQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().max(100).optional(),
   status: z.enum(['active', 'archived', 'all']).default('active'),
 });
+
+const movementNote = z.string().trim().max(500).optional().default('');
+export const stockMovementBodySchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('receive'), quantity: z.number().int().positive().safe(), note: movementNote }).strict(),
+  z.object({ type: z.literal('issue'), quantity: z.number().int().positive().safe(), note: movementNote }).strict(),
+  z.object({
+    type: z.literal('adjustment'),
+    quantity: z.number().int().safe().refine((quantity) => quantity !== 0, 'Adjustment quantity must be nonzero.'),
+    note: movementNote,
+  }).strict(),
+]);
+
+export const movementListQuerySchema = paginationQuerySchema.extend({
+  from: z.string().datetime({ offset: true }).optional(),
+  to: z.string().datetime({ offset: true }).optional(),
+}).refine((value) => !value.from || !value.to || new Date(value.from) <= new Date(value.to), {
+  path: ['to'], message: 'The to date must be on or after the from date.',
+});

@@ -2,6 +2,7 @@ import {
   archiveCategory, archiveProduct, createCategory, createProduct, getCategory, getProduct,
   listCategories, listProducts, updateCategory, updateProduct,
 } from '../services/catalog.service.js';
+import { listStockMovements, recordStockMovement } from '../services/stock-movement.service.js';
 
 const userId = (request) => request.user._id;
 const id = (request) => request.validated.params.id;
@@ -58,4 +59,16 @@ export async function patchProduct(request, response) {
 export async function postArchiveProduct(request, response) {
   const product = await archiveProduct(userId(request), id(request));
   return response.status(200).json({ data: { product: withoutOwnerId(product) } });
+}
+
+export async function postStockMovement(request, response) {
+  const movement = await recordStockMovement(userId(request), id(request), request.validated.body);
+  const result = movement.toObject();
+  delete result.userId;
+  return response.status(201).json({ data: { movement: result } });
+}
+
+export async function getStockMovements(request, response) {
+  const result = await listStockMovements(userId(request), id(request), request.validated.query);
+  return response.status(200).json({ data: result });
 }
